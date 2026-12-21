@@ -1,11 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-* { box-sizing: border-box; }
+:root {
+  --font-sans: 'DM Sans', sans-serif;
+  --font-display: 'Newsreader', Georgia, serif;
+  --color-paper: #f4efe6;
+  --color-masthead: #fbf8f1;
+  --color-ink: #2c2331;
+  --color-muted: #655b67;
+  --color-line: #ddd4dc;
+  --color-accent: #654186;
+  --color-accent-hover: #503369;
+  --color-accent-tint: #ede3f2;
+  --color-accent-wash: #f8f4fa;
+  --color-accent-edge: #9d86aa;
+  --color-guide: #34233f;
+  --color-guide-copy: #f5edf8;
+  --color-guide-line: #826993;
+  --color-guide-mark: #d9bce8;
+  --color-amber: #f0cc84;
+  --color-notice: #fbefd9;
+  --color-notice-ink: #704715;
+}
 
-html { background: #020617; }
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-body { margin: 0; font-family: Arial, Helvetica, sans-serif; }
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
 
-.hero-glow { position: absolute; inset: -12rem 20% auto; height: 26rem; background: radial-gradient(ellipse, rgb(34 211 238 / 18%), transparent 67%); filter: blur(15px); pointer-events: none; }
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

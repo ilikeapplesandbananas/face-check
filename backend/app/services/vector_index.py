@@ -1,4 +1,4 @@
-﻿"""Qdrant collection provisioning and consistent PostgreSQL/Qdrant indexing."""
+"""Qdrant collection provisioning and consistent SQL/Qdrant indexing."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import numpy as np
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qmodels
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -80,7 +81,7 @@ def validate_embedding(vector: np.ndarray) -> list[float]:
 
 
 class FaceIndexer:
-    """Atomically-as-practical writer across PostgreSQL and Qdrant."""
+    """Atomically-as-practical writer across SQL metadata and Qdrant."""
 
     def __init__(
         self,
@@ -93,15 +94,35 @@ class FaceIndexer:
         self.qdrant = qdrant or create_qdrant_client(self.settings)
         ensure_face_collection(self.qdrant, self.settings.qdrant_collection)
 
+    def has_source_url(self, source_image_url: str) -> bool:
+        existing = self.session.scalar(
+            select(IndexedFace.id).where(IndexedFace.source_image_url == source_image_url).limit(1)
+        )
+        return existing is not None
+
+    def get_by_source_url(self, source_image_url: str) -> IndexedFaceRecord | None:
+        existing = self.session.scalar(
+            select(IndexedFace).where(IndexedFace.source_image_url == source_image_url).limit(1)
+        )
+        if existing is None:
+            return None
+        return IndexedFaceRecord(existing.profile_id, existing.id, existing.vector_id)
+
     def index(
         self,
         embedding: np.ndarray,
         source_image_url: str,
         page_context_url: str,
         profile_id: UUID | None = None,
+        skip_if_url_exists: bool = False,
     ) -> IndexedFaceRecord:
         if not source_image_url or not page_context_url:
             raise ValueError("Both source_image_url and page_context_url are required.")
+
+        if skip_if_url_exists:
+            existing = self.get_by_source_url(source_image_url)
+            if existing is not None:
+                return existing
 
         normalized_vector = validate_embedding(embedding)
         profile = self._get_or_create_profile(profile_id)

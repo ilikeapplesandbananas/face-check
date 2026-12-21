@@ -1,4 +1,4 @@
-﻿Write-Host "=========================================" -ForegroundColor Cyan
+Write-Host "=========================================" -ForegroundColor Cyan
 Write-Host "         LAUNCHING VERIFACE AI           " -ForegroundColor Cyan
 Write-Host "=========================================" -ForegroundColor Cyan
 
@@ -11,8 +11,9 @@ if (-not (Test-Path $pythonPath)) {
     exit 1
 }
 
-Write-Host "[+] Starting FastAPI AI Backend on http://localhost:8000..." -ForegroundColor Green
-$backendProcess = Start-Process -FilePath $pythonPath -ArgumentList "-m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload" -WorkingDirectory $backendDir -PassThru
+Write-Host "[+] Starting FastAPI AI Backend on http://127.0.0.1:8000..." -ForegroundColor Green
+# Run without --reload so embedded Qdrant file locks do not collide on Windows restarts.
+$backendProcess = Start-Process -FilePath $pythonPath -ArgumentList "-m uvicorn app.main:app --host 127.0.0.1 --port 8000" -WorkingDirectory $backendDir -PassThru
 
 Start-Sleep -Seconds 3
 
@@ -22,6 +23,6 @@ $frontendProcess = Start-Process -FilePath "npm.cmd" -ArgumentList "run dev" -Wo
 Write-Host ""
 Write-Host "VeriFace is online!" -ForegroundColor Cyan
 Write-Host "Frontend: http://localhost:3000" -ForegroundColor Yellow
-Write-Host "API Docs: http://localhost:8000/docs" -ForegroundColor Yellow
+Write-Host "API Docs: http://127.0.0.1:8000/docs" -ForegroundColor Yellow
 Write-Host ""
-Write-Host "Press Ctrl+C or close the terminal windows to stop."
+Write-Host "Close the terminal windows to stop."

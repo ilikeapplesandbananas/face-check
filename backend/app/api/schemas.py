@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -11,7 +11,9 @@ class MatchResponse(BaseModel):
     page_context_url: str
     raw_cosine_similarity: float
     confidence_percent: float = Field(ge=0, le=100)
-    match_tier: str = "Lookalike"
+    match_tier: str = "Low Similarity"
+    biometrically_verified: bool = True
+    source_engine: str = "local"
 
 
 class SearchResponse(BaseModel):
@@ -34,7 +36,7 @@ class FeedbackResponse(BaseModel):
 
 class CrawlRequest(BaseModel):
     page_url: str
-    max_images: int = Field(default=30, ge=1, le=100)
+    max_images: int = Field(default=30, ge=1, le=40)
 
 
 class CrawlResponse(BaseModel):

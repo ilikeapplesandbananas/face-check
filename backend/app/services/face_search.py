@@ -1,4 +1,4 @@
-﻿"""Cosine search and confidence translation for public result cards."""
+"""Cosine search and confidence translation for public result cards."""
 
 from __future__ import annotations
 
@@ -12,27 +12,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.db.models import FaceProfile, IndexedFace, SearchSession
+from app.db.models import IndexedFace, SearchSession
+from app.services.scoring import calibrate_face_confidence
 from app.services.vector_index import validate_embedding
 
 
 CONFIDENCE_THRESHOLD = 25.0
-
-
-def cosine_to_confidence_percent(cosine_similarity: float) -> float:
-    """Translate raw ArcFace cosine similarity to calibrated display percentage."""
-    sim = float(cosine_similarity)
-    if sim >= 0.80:
-        val = 95.0 + ((sim - 0.80) / 0.20) * 4.9
-    elif sim >= 0.68:
-        val = 80.0 + ((sim - 0.68) / 0.12) * 14.9
-    elif sim >= 0.52:
-        val = 65.0 + ((sim - 0.52) / 0.16) * 14.9
-    elif sim >= 0.40:
-        val = 50.0 + ((sim - 0.40) / 0.12) * 14.9
-    else:
-        val = max(0.0, sim * 100.0)
-    return round(val, 1)
 
 
 @dataclass(frozen=True)
@@ -43,6 +28,8 @@ class SearchMatch:
     page_context_url: str
     raw_cosine_similarity: float
     confidence_percent: float
+    biometrically_verified: bool = True
+    source_engine: str = "local"
 
 
 @dataclass(frozen=True)
@@ -82,18 +69,20 @@ class FaceSearchService:
         )
         hits = response.points
         profile_ids = self._profile_ids(hits)
+        hit_face_ids = self._face_ids(hits)
+        faces_by_id = self._faces_by_id(hit_face_ids)
         representatives = self._public_representatives(profile_ids)
         results: dict[UUID, SearchMatch] = {}
 
         for hit in hits:
-            confidence = cosine_to_confidence_percent(hit.score)
+            confidence = calibrate_face_confidence(hit.score)
             if confidence < CONFIDENCE_THRESHOLD:
                 continue
             payload = hit.payload or {}
             profile_id = self._uuid_payload(payload, "profile_id")
             if profile_id is None:
                 continue
-            face = self._face_from_hit_or_profile(payload, profile_id, representatives)
+            face = self._face_from_hit_or_profile(payload, profile_id, faces_by_id, representatives)
             if face is None:
                 continue
             candidate = SearchMatch(
@@ -101,8 +90,10 @@ class FaceSearchService:
                 profile_id=profile_id,
                 source_image_url=face.source_image_url,
                 page_context_url=face.page_context_url,
-                raw_cosine_similarity=round(float(hit.score), 6),
+                raw_cosine_similarity=round(float(hit.score), 4),
                 confidence_percent=confidence,
+                biometrically_verified=True,
+                source_engine="local",
             )
             if profile_id not in results:
                 results[profile_id] = candidate
@@ -127,6 +118,20 @@ class FaceSearchService:
                 ids.add(profile_id)
         return ids
 
+    def _face_ids(self, hits: list[object]) -> set[UUID]:
+        ids: set[UUID] = set()
+        for hit in hits:
+            face_id = self._uuid_payload(getattr(hit, "payload", None) or {}, "indexed_face_id")
+            if face_id:
+                ids.add(face_id)
+        return ids
+
+    def _faces_by_id(self, face_ids: set[UUID]) -> dict[UUID, IndexedFace]:
+        if not face_ids:
+            return {}
+        rows = self.session.scalars(select(IndexedFace).where(IndexedFace.id.in_(face_ids))).all()
+        return {row.id: row for row in rows}
+
     def _public_representatives(self, profile_ids: set[UUID]) -> dict[UUID, IndexedFace]:
         if not profile_ids:
             return {}
@@ -141,11 +146,15 @@ class FaceSearchService:
         return representatives
 
     def _face_from_hit_or_profile(
-        self, payload: dict[str, object], profile_id: UUID, representatives: dict[UUID, IndexedFace]
+        self,
+        payload: dict[str, object],
+        profile_id: UUID,
+        faces_by_id: dict[UUID, IndexedFace],
+        representatives: dict[UUID, IndexedFace],
     ) -> IndexedFace | None:
         face_id = self._uuid_payload(payload, "indexed_face_id")
         if face_id:
-            face = self.session.get(IndexedFace, face_id)
+            face = faces_by_id.get(face_id)
             if face is not None and face.profile_id == profile_id:
                 return face
         return representatives.get(profile_id)

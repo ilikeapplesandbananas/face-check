@@ -1,147 +1,106 @@
-# VeriFace AI 🔍
+# VeriFace — Image Verification & Reverse Face Search
 
 **Live Web UI (GitHub Pages):** [https://ilikeapplesandbananas.github.io/face-check/](https://ilikeapplesandbananas.github.io/face-check/)
 
-> **Note:** GitHub Pages hosts the static Next.js frontend. To run live face detection and vector search, run the FastAPI backend locally (`http://localhost:8000`) or point `NEXT_PUBLIC_API_BASE_URL` to a hosted backend instance.
+> **Note:** GitHub Pages hosts the static Next.js frontend. To run live face detection and vector search, run the FastAPI backend locally (`http://localhost:8000`) or point `NEXT_PUBLIC_API_BASE_URL` (or the UI Settings dialog) to your backend instance.
 
-**VeriFace AI** is a reverse facial recognition and web-discovery engine inspired by platforms like **FaceCheck.ID**, **PimEyes**, and **Lenso.ai**. 
-
-Unlike conventional visual search engines that match clothing, background objects, or scene lighting, VeriFace isolates and extracts human facial biometric geometry. It uses deep metric learning to detect, align, and match faces across the open web and private vector archives using 512-dimensional unit hypersphere embeddings.
+**VeriFace** is a local-first reverse facial recognition and source-verification app inspired by **FaceCheck.ID**, **Lenso.ai**, and **PimEyes** — built to run free with local ONNX models, embedded SQLite + Qdrant storage, and optional free-tier SerpApi web discovery.
 
 ---
 
-## ⚡ Key Capabilities
+## Key Features
 
-### 1. Dual-Engine Web Facial Discovery (Yandex CBIR + Google Lens)
-* **Yandex Images Biometric Index**: Queries Yandex's deep Content-Based Image Retrieval (CBIR) facial database using a **35% padded head crop**, surfacing real facial matches across social networks, public profiles, LinkedIn, TikTok, blogs, and news.
-* **Google Lens Dual-Pass**: Concurrently searches the padded head crop and the full image context to capture exact publications, articles, and duplicate reposts across the live internet.
-* **Always-On Candidate Discovery**: Discovers 100+ candidates per query, eliminating empty "0 Matches Found" results.
+### 1. Local Biometric Pipeline (`buffalo_l`)
+* **Detector — SCRFD-10GF (`det_10g.onnx`)**: Multi-scale detection pyramid (`640×640`, `1024×1024`, `320×320`, `480×480`, `1280×1280`, `1600×1600`), CLAHE contrast recovery, and automatic landmark-based upright orientation correction.
+* **Alignment — Closed-Form 2D Umeyama Similarity Transform**: Pure NumPy SVD matching InsightFace's canonical `112×112` five-point template.
+* **Recognizer — ArcFace-R50 WebFace600K (`w600k_r50.onnx`)**: 512-dimensional L2-normalized hypersphere embeddings enhanced with **horizontal-flip test-time augmentation (TTA)** for stronger cross-pose accuracy.
+* **Face-Crop Blur Gate**: Evaluates Laplacian sharpness on the detected face crop itself so portrait-mode bokeh backgrounds are never falsely rejected.
 
-### 2. High-Precision Facial AI Pipeline
-* **RetinaFace-R50 Multi-Pass Scanner**: Multi-scale scanning (`640x640`, `1024x1024`, `320x320`, `480x480`), CLAHE shadow/contrast enhancement for backlit photos, and 4-way rotation invariance (90°, 180°, 270°).
-* **Closed-Form Umeyama Similarity Transform**: Uses pure NumPy SVD with reflection checking to warp faces to the canonical InsightFace 112x112 template, ensuring perfect convolutional alignment.
-* **ArcFace-R100 (512D Embeddings)**: Employs Additive Angular Margin Loss on a 512-dimensional unit hypersphere for maximum inter-class variance and discrimination.
-* **Multi-Face Candidate Scanning**: Scans **all faces** in candidate images (e.g. group photos, party pictures, event galleries) so the subject is detected even in crowded shots.
+### 2. Prioritized Live Web Discovery (Yandex CBIR + Google Lens)
+* **Yandex Images CBIR Priority**: Sends an upright **35% padded head crop** to Yandex's visual/facial index and prioritizes those candidates ahead of Google Lens so ArcFace always evaluates biometric candidates first.
+* **Balanced Neural Re-Ranking**: Scores up to 24 web candidates per search (reserving 18 slots for Yandex/FaceCheck and 6 for Google Lens), scanning multiple faces per image for group shots.
+* **Honest Scoring — Zero Fabricated Numbers**: Candidates that fail to download, lack a detectable face, or aren't scored are flagged as **Unverified web leads** (`0%`) and always sort strictly below biometrically verified matches.
+* **Single Unified Calibration Scale**: Shared across local search, web re-ranking, and API responses (`Definite Match` ≥ 85%, `High Confidence` 72–84.9%, `Strong Lookalike` 58–71.9%, `Similar Features` 42–57.9%, `Low Similarity` < 42%).
 
-### 3. Calibrated Confidence Tiers
-Results are calibrated across an intuitive, transparent 0–100 scale:
-* 🟢 **Definite Match** (≥ 85% / Cosine ≥ 0.55): Near-certain identity match across different photos and lighting.
-* 🔵 **High Confidence** (72% – 84% / Cosine 0.40 – 0.54): Strong biometric match across poses, aging, or expression.
-* 🟣 **Strong Lookalike** (58% – 71% / Cosine 0.28 – 0.39): Distinct structural lookalike sharing eye spacing, nose bridge, and jawline.
-* 🟡 **Similar Features / Visual Candidate** (35% – 57%): Closest visual candidates found online with direct links to source pages.
+### 3. Security & Privacy Hardening
+* **SSRF Protection**: Every crawl URL, image URL, and redirect hop validates scheme (`http`/`https` only), strips credentials, resolves DNS, and blocks private, loopback, link-local, metadata, multicast, and reserved IPv4/IPv6 ranges (including IPv4-mapped IPv6).
+* **Bounded Downloads & Pixel Caps**: Streaming byte caps (`10 MB` images, `3 MB` HTML) and `PIL.Image.MAX_IMAGE_PIXELS` prevent memory exhaustion and decompression bombs.
+* **Rate Limiting & Security Headers**: Sliding-window per-IP limits on `/search`, `/crawl`, `/seed`, and `/feedback`, strict CORS allowlist (no wildcard origin reflection), generic safe error responses, and `nosniff`, `DENY`, `no-referrer`, and `CSP` headers on both backend and frontend.
+* **No Browser-Bundled API Keys**: SerpApi keys live server-side in `backend/.env` (`VERIFACE_SERPAPI_API_KEY`); no `NEXT_PUBLIC_SERPAPI_KEY` is bundled into client JS.
+* **Privacy Disclosure**: When live web search is enabled, an upright cropped face image is temporarily uploaded to public hosting (`uguu.se` / `litterbox.catbox.moe`) solely so Yandex CBIR can retrieve candidate web matches. Leave web search off for strictly local-only matching.
 
-### 4. Modern Web Interface
-* **Next.js 15 & Tailwind CSS**: Dark-mode glassmorphic interface with micro-animations.
-* **Global Clipboard Paste (`Ctrl+V`)**: Paste any image directly from your clipboard to instantly start scanning.
-* **Live Progress Bar**: Displays real-time inference stages (RetinaFace Alignment → ArcFace Embedding → Web Discovery → Neural Re-ranking).
-* **Direct Source Links**: Every candidate card displays the host domain, confidence percentage, similarity score, and a direct link to the web page where the photo was discovered.
+### 4. Editorial Web Interface
+* **Next.js 15 + Tailwind CSS** interface styled with `DM Sans` and `Newsreader`, drag-and-drop & `Ctrl+V` clipboard paste, clear verified vs. unverified result cards, honest blocked-preview placeholders, and an accessible settings dialog.
 
 ---
 
-## 🚀 One-Click Launch (Windows PowerShell)
-
-Run the included startup script:
+## Quick Start (Windows PowerShell)
 
 ```powershell
 .\start-veriface.ps1
 ```
 
-This launches both servers concurrently:
-* **Frontend Web App**: [http://localhost:3000](http://localhost:3000)
-* **FastAPI Backend**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
-* **Interactive API Documentation (Swagger)**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+* **Frontend**: [http://localhost:3000](http://localhost:3000)
+* **Backend API**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
+* **API Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 ---
 
-## 🛠️ Manual Installation & Setup
+## Manual Setup
 
-### Prerequisites
-* **Python 3.10 – 3.12**
-* **Node.js 18+** & npm
-* *(Optional)* A free [SerpApi](https://serpapi.com) API key (100 free searches/month, zero credit card required).
-
----
-
-### Backend Setup
-
-1. **Navigate to the backend directory and activate the virtual environment**:
-   ```powershell
-   cd backend
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-2. **Install dependencies**:
-   ```powershell
-   pip install -r requirements.txt
-   ```
-
-3. **Configure Environment**:
-   Create a `.env` file in `backend/`:
-   ```env
-   SERPAPI_API_KEY=your_serpapi_key_here
-   ```
-   *(Note: You can also enter and save your SerpApi key directly in the web UI via the Settings ⚙️ modal).*
-
-4. **Start the API Server**:
-   ```powershell
-   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-
----
-
-### Frontend Setup
-
-1. **Navigate to the frontend directory**:
-   ```powershell
-   cd frontend
-   ```
-
-2. **Install dependencies**:
-   ```powershell
-   npm install
-   ```
-
-3. **Configure Environment**:
-   Create a `.env.local` file in `frontend/`:
-   ```env
-   NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-   NEXT_PUBLIC_SERPAPI_KEY=your_serpapi_key_here
-   ```
-
-4. **Start the Development Server**:
-   ```powershell
-   npm run dev
-   ```
-
-5. Open **[http://localhost:3000](http://localhost:3000)** in your browser.
-
----
-
-## 🧪 Testing & Verification
-
-Run the Python test suite to verify the pipeline:
-
+### 1. Backend
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m scripts.download_models
+copy .env.example .env
+# Optional: set VERIFACE_SERPAPI_API_KEY in backend/.env for free-tier web search
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### 2. Frontend
+```powershell
+cd frontend
+npm install
+# Create .env.local with:
+# NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+npm run dev
 ```
 
 ---
 
-## 🏛️ Architecture & Tech Stack
+## Verification & Tests
 
-| Layer | Technology | Description |
-|---|---|---|
-| **Frontend** | Next.js 15 (React 19), Tailwind CSS, TypeScript | Glassmorphic UI, `Ctrl+V` paste support, live stage tracker |
-| **Backend** | FastAPI, Python 3.12, Uvicorn | Async REST API, CORS-enabled, thread-safe model inference |
-| **Face Detection** | RetinaFace-R50 (`insightface`) | Multi-scale pyramid, 5-point facial landmark regression |
-| **Alignment** | Umeyama Similarity Transform | Closed-form least-squares 2D affine transformation |
-| **Feature Extraction** | ArcFace-R100 (`insightface`) | 512-D normalized hypersphere biometric vectors |
-| **Vector Storage** | Qdrant & SQLite (WAL mode) | Embedded disk-backed vector storage with cosine metric |
-| **Web Retrieval** | Yandex Images CBIR + Google Lens (SerpApi) | Dual-engine visual and biometric candidate discovery |
+```powershell
+# Backend unit, pipeline, security, and API tests
+cd backend
+.\.venv\Scripts\python.exe -m pytest -v
+
+# Frontend type-check, lint, and production build
+cd ..\frontend
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
 ---
 
-## 📄 License
+## Architecture
 
-MIT License. Designed and built for privacy-conscious biometric search, OSINT investigations, and facial geometry research.
+| Layer | Technology |
+|---|---|
+| **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS |
+| **Backend** | FastAPI, Python 3.12, Uvicorn (async-safe thread offloading) |
+| **Detection** | SCRFD-10GF (`det_10g.onnx`, InsightFace `buffalo_l`) |
+| **Alignment** | Closed-form 2D Umeyama (`112×112` canonical template) |
+| **Recognition** | ArcFace-R50 WebFace600K (`w600k_r50.onnx`, 512D + flip-TTA) |
+| **Storage** | Embedded SQLite (WAL mode) + Qdrant (or PostgreSQL + Qdrant via Docker) |
+| **Web Retrieval** | Yandex Images CBIR + Google Lens via SerpApi (optional) |
+
+---
+
+## License
+
+MIT License. Only search images you have permission to use. A similarity score is not proof of identity.

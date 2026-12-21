@@ -8,13 +8,20 @@ from uuid import UUID, uuid4
 
 import numpy as np
 from qdrant_client.http import models as qmodels
+from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.db.models import FaceProfile, FeedbackEmbedding, FeedbackEvent, IndexedFace, SearchSession
 from app.db.session import create_session_factory
 from app.services.vector_index import create_qdrant_client, ensure_face_collection, validate_embedding
 
 
 logger = logging.getLogger(__name__)
+
+
+def _as_utc(dt: datetime) -> datetime:
+    """Normalize SQLite offset-naive datetimes to UTC for safe comparisons."""
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 def process_confirmed_feedback(feedback_event_id: UUID) -> None:
@@ -27,7 +34,7 @@ def process_confirmed_feedback(feedback_event_id: UUID) -> None:
             return
         search = session.get(SearchSession, event.search_session_id)
         target = session.get(IndexedFace, event.target_indexed_face_id)
-        if search is None or target is None or search.expires_at < datetime.now(UTC):
+        if search is None or target is None or _as_utc(search.expires_at) < datetime.now(UTC):
             logger.warning("Feedback event %s has no usable search session or target.", feedback_event_id)
             return
 
@@ -35,10 +42,6 @@ def process_confirmed_feedback(feedback_event_id: UUID) -> None:
         if profile is None:
             logger.warning("Feedback event %s refers to a missing profile.", feedback_event_id)
             return
-
-        # Settings are read inside the task because FastAPI BackgroundTasks runs after
-        # the request lifecycle and must not reuse request-scoped state.
-        from app.core.config import get_settings
 
         collection = get_settings().qdrant_collection
         ensure_face_collection(qdrant, collection)
@@ -87,6 +90,9 @@ def process_confirmed_feedback(feedback_event_id: UUID) -> None:
             profile.confirmed_sample_count = count + 1
             event.processed_at = datetime.now(UTC)
             session.commit()
+        except IntegrityError:
+            session.rollback()
+            logger.info("Feedback event %s was already processed concurrently.", feedback_event_id)
         except Exception:
             session.rollback()
             logger.exception("Could not process confirmed feedback event %s", feedback_event_id)
