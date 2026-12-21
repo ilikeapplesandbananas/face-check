@@ -1,4 +1,4 @@
-﻿"""Seed script: Download and index verified public faces for immediate testing."""
+"""Seed script: Download and index verified public faces for immediate testing."""
 
 import sys
 import httpx

@@ -1,26 +1,26 @@
-# VeriFace — Image Verification & Reverse Face Search
+# VeriFace: Image Verification and Reverse Face Search
 
 **Live Web UI (GitHub Pages):** [https://ilikeapplesandbananas.github.io/face-check/](https://ilikeapplesandbananas.github.io/face-check/)
 
 > **Note:** GitHub Pages hosts the static Next.js frontend. To run live face detection and vector search, run the FastAPI backend locally (`http://localhost:8000`) or point `NEXT_PUBLIC_API_BASE_URL` (or the UI Settings dialog) to your backend instance.
 
-**VeriFace** is a local-first reverse facial recognition and source-verification app inspired by **FaceCheck.ID**, **Lenso.ai**, and **PimEyes** — built to run free with local ONNX models, embedded SQLite + Qdrant storage, and optional free-tier SerpApi web discovery.
+**VeriFace** is a local-first reverse facial recognition and source-verification app inspired by **FaceCheck.ID**, **Lenso.ai**, and **PimEyes**, built to run free with local ONNX models, embedded SQLite + Qdrant storage, and optional free-tier SerpApi web discovery.
 
 ---
 
 ## Key Features
 
 ### 1. Local Biometric Pipeline (`buffalo_l`)
-* **Detector — SCRFD-10GF (`det_10g.onnx`)**: Multi-scale detection pyramid (`640×640`, `1024×1024`, `320×320`, `480×480`, `1280×1280`, `1600×1600`), CLAHE contrast recovery, and automatic landmark-based upright orientation correction.
-* **Alignment — Closed-Form 2D Umeyama Similarity Transform**: Pure NumPy SVD matching InsightFace's canonical `112×112` five-point template.
-* **Recognizer — ArcFace-R50 WebFace600K (`w600k_r50.onnx`)**: 512-dimensional L2-normalized hypersphere embeddings enhanced with **horizontal-flip test-time augmentation (TTA)** for stronger cross-pose accuracy.
+* **Detector (SCRFD-10GF, `det_10g.onnx`):** Multi-scale detection pyramid (`640x640`, `1024x1024`, `320x320`, `480x480`, `1280x1280`, `1600x1600`), CLAHE contrast recovery, and automatic landmark-based upright orientation correction.
+* **Alignment (Closed-Form 2D Umeyama Similarity Transform):** Pure NumPy SVD matching InsightFace's canonical `112x112` five-point template.
+* **Recognizer (ArcFace-R50 WebFace600K, `w600k_r50.onnx`):** 512-dimensional L2-normalized hypersphere embeddings enhanced with **horizontal-flip test-time augmentation (TTA)** for stronger cross-pose accuracy.
 * **Face-Crop Blur Gate**: Evaluates Laplacian sharpness on the detected face crop itself so portrait-mode bokeh backgrounds are never falsely rejected.
 
 ### 2. Prioritized Live Web Discovery (Yandex CBIR + Google Lens)
 * **Yandex Images CBIR Priority**: Sends an upright **35% padded head crop** to Yandex's visual/facial index and prioritizes those candidates ahead of Google Lens so ArcFace always evaluates biometric candidates first.
 * **Balanced Neural Re-Ranking**: Scores up to 24 web candidates per search (reserving 18 slots for Yandex/FaceCheck and 6 for Google Lens), scanning multiple faces per image for group shots.
-* **Honest Scoring — Zero Fabricated Numbers**: Candidates that fail to download, lack a detectable face, or aren't scored are flagged as **Unverified web leads** (`0%`) and always sort strictly below biometrically verified matches.
-* **Single Unified Calibration Scale**: Shared across local search, web re-ranking, and API responses (`Definite Match` ≥ 85%, `High Confidence` 72–84.9%, `Strong Lookalike` 58–71.9%, `Similar Features` 42–57.9%, `Low Similarity` < 42%).
+* **Honest Scoring (Zero Fabricated Numbers):** Candidates that fail to download, lack a detectable face, or aren't scored are flagged as **Unverified web leads** (`0%`) and always sort strictly below biometrically verified matches.
+* **Single Unified Calibration Scale**: Shared across local search, web re-ranking, and API responses (`Definite Match` >= 85%, `High Confidence` 72-84.9%, `Strong Lookalike` 58-71.9%, `Similar Features` 42-57.9%, `Low Similarity` < 42%).
 
 ### 3. Security & Privacy Hardening
 * **SSRF Protection**: Every crawl URL, image URL, and redirect hop validates scheme (`http`/`https` only), strips credentials, resolves DNS, and blocks private, loopback, link-local, metadata, multicast, and reserved IPv4/IPv6 ranges (including IPv4-mapped IPv6).
@@ -94,7 +94,7 @@ npm run build
 | **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS |
 | **Backend** | FastAPI, Python 3.12, Uvicorn (async-safe thread offloading) |
 | **Detection** | SCRFD-10GF (`det_10g.onnx`, InsightFace `buffalo_l`) |
-| **Alignment** | Closed-form 2D Umeyama (`112×112` canonical template) |
+| **Alignment** | Closed-form 2D Umeyama (`112x112` canonical template) |
 | **Recognition** | ArcFace-R50 WebFace600K (`w600k_r50.onnx`, 512D + flip-TTA) |
 | **Storage** | Embedded SQLite (WAL mode) + Qdrant (or PostgreSQL + Qdrant via Docker) |
 | **Web Retrieval** | Yandex Images CBIR + Google Lens via SerpApi (optional) |

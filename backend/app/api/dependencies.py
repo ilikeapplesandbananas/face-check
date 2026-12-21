@@ -1,4 +1,4 @@
-﻿from collections.abc import Generator
+from collections.abc import Generator
 
 from fastapi import Request
 from qdrant_client import QdrantClient

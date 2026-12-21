@@ -132,7 +132,7 @@ async function request<T>(endpoint: string, route: string, options?: RequestInit
       ...options,
     });
   } catch {
-    throw new Error("Could not reach the search service. Check the service URL in Settings and make sure it’s running.");
+    throw new Error("Could not reach the search service. Check the service URL in Settings and make sure it's running.");
   }
   const data = (await response.json().catch(() => null)) as { detail?: unknown } | null;
   if (!response.ok || !data) {
@@ -356,7 +356,7 @@ function Results({
                     ? `${match.confidence_percent.toFixed(1)}% similarity`
                     : "Unverified web lead"}
                 </p>
-                <p className="mt-0.5 text-xs text-muted">{subtitleParts.join(" · ")}</p>
+                <p className="mt-0.5 text-xs text-muted">{subtitleParts.join(" | ")}</p>
                 <div className="mt-1 flex flex-wrap gap-x-4 text-sm text-accent">
                   {source && (
                     <a
@@ -381,7 +381,7 @@ function Results({
                 </div>
                 <div className="border-t border-line pt-3">
                   <p className="text-sm font-medium">
-                    {vote === "pending" ? "Sending feedback…" : vote ? "Feedback saved." : "Same person?"}
+                    {vote === "pending" ? "Sending feedback..." : vote ? "Feedback saved." : "Same person?"}
                   </p>
                   {!vote && (
                     <div className="mt-2 flex gap-2">
@@ -518,7 +518,7 @@ export default function Home() {
     } catch {
       if (id === sampleRequest.current) {
         setLoadingSample("");
-        setError("This sample couldn’t load. Try another photo.");
+        setError("This sample couldn't load. Try another photo.");
       }
     }
   }
@@ -739,7 +739,7 @@ export default function Home() {
                       <Icon name="upload" className="size-5" />
                     </span>
                     <p className="text-[17px] font-semibold tracking-[-.025em]">Drop a face photo here</p>
-                    <p className="mt-1 text-sm text-muted">JPG, PNG or WebP · You can also paste an image</p>
+                    <p className="mt-1 text-sm text-muted">JPG, PNG or WebP. You can also paste an image.</p>
                     <button type="button" className={`${subtleButton} mt-3`} onClick={() => picker.current?.click()}>
                       Browse files
                     </button>
@@ -785,16 +785,16 @@ export default function Home() {
               </div>
               <button type="submit" disabled={!file || busy || !!loadingSample} className={`${primaryButton} mt-3`}>
                 <Icon name="search" />
-                {busy ? "Searching…" : "Search for matches"}
+                {busy ? "Searching..." : "Search for matches"}
               </button>
               {loadingSample && (
                 <p role="status" className="mt-3 text-sm text-muted">
-                  Loading {loadingSample}’s sample…
+                  Loading {loadingSample}&apos;s sample...
                 </p>
               )}
               {busy && (
                 <p role="status" className="mt-3 text-sm text-muted">
-                  Running face alignment, 512D embedding, and candidate verification…
+                  Running face alignment, 512D embedding, and candidate verification...
                 </p>
               )}
               {error && !result && (
@@ -824,7 +824,7 @@ export default function Home() {
               </p>
               <button type="submit" disabled={crawling || !page.trim()} className={`${primaryButton} mt-5`}>
                 <Icon name="layers" />
-                {crawling ? "Indexing…" : "Index webpage"}
+                {crawling ? "Indexing..." : "Index webpage"}
               </button>
               {indexed !== null && (
                 <p role="status" className="mt-4 rounded-lg bg-accent-tint p-3 text-sm text-accent">
@@ -857,7 +857,7 @@ export default function Home() {
                     <button
                       type="button"
                       key={sample.name}
-                      aria-label={`Use ${sample.name}’s sample photo`}
+                      aria-label={`Use ${sample.name}'s sample photo`}
                       aria-pressed={selection === sample.name}
                       disabled={busy}
                       onClick={() => loadSample(sample)}
@@ -899,7 +899,7 @@ export default function Home() {
 
         <p className="mt-5 flex items-start gap-2.5 text-sm leading-6 text-muted">
           <Icon name="info" className="mt-0.5 size-[18px] shrink-0" />
-          Only use images you have permission to search. A possible match isn’t proof of identity.
+          Only use images you have permission to search. A possible match isn&apos;t proof of identity.
         </p>
       </main>
 
